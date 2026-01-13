@@ -8,31 +8,47 @@ function App() {
 
   // 2. ใช้ useEffect เพื่อดึงข้อมูลเมื่อ searchTerm มีการเปลี่ยนแปลง
   useEffect(() => {
-    // ถ้าช่องค้นหาว่างเปล่า ให้เคลียร์รายการหนังสือและไม่ต้องยิง API
-    if (searchTerm === '') {
-      setBooks([]);
-      return;
-    }
+    
+    // [New] สร้างตัวหน่วงเวลา (Debounce) เช่น 1000ms (1 วินาที)
+    // เพื่อไม่ให้ยิง API ทุกครั้งที่พิมพ์ทันที
+    const delayDebounceFn = setTimeout(() => {
 
-    // ฟังก์ชันสำหรับดึงข้อมูล
-    const fetchBooks = async () => {
-      try {
-        const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${searchTerm}`);
-        const data = await response.json();
-        
-        // ตรวจสอบว่ามีข้อมูล items (หนังสือ) กลับมาหรือไม่
-        if (data.items) {
-          setBooks(data.items);
-        } else {
-          setBooks([]); // ถ้าค้นไม่เจอให้เคลียร์ลิสต์
-        }
-      } catch (error) {
-        console.error("Error fetching data:", error);
+      // --- Start: Logic เดิม (ย้ายเข้ามาอยู่ใน Timeout) ---
+
+      // ถ้าช่องค้นหาว่างเปล่า ให้เคลียร์รายการหนังสือและไม่ต้องยิง API
+      if (searchTerm === '') {
+        setBooks([]);
+        return;
       }
-    };
 
-    // เรียกใช้ฟังก์ชัน (อาจจะใส่ Timeout เพื่อทำ Debounce ได้ถ้าต้องการลดจำนวน Request)
-    fetchBooks();
+      // ฟังก์ชันสำหรับดึงข้อมูล
+      const fetchBooks = async () => {
+        try {
+          const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${searchTerm}`);
+          const data = await response.json();
+          
+          // ตรวจสอบว่ามีข้อมูล items (หนังสือ) กลับมาหรือไม่
+          if (data.items) {
+            setBooks(data.items);
+          } else {
+            setBooks([]); // ถ้าค้นไม่เจอให้เคลียร์ลิสต์
+          }
+        } catch (error) {
+          console.error("Error fetching data:", error);
+        }
+      };
+
+      // เรียกใช้ฟังก์ชัน
+      fetchBooks();
+
+      // --- End: Logic เดิม ---
+
+    }, 1000); // กำหนดเวลาหน่วงที่นี่ (1000 milliseconds = 1 second)
+
+    // [New] Cleanup Function: สำคัญมากสำหรับ Debounce
+    // ถ้ามีการพิมพ์เพิ่มก่อนครบ 1 วินาที React จะสั่ง clearTimeout ตัวเก่าทิ้ง
+    // แล้วเริ่มนับ 1 วินาทีใหม่
+    return () => clearTimeout(delayDebounceFn);
 
   }, [searchTerm]); // Dependency Array: ทำงานเมื่อ searchTerm เปลี่ยน
 
